@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BDA and Source Performance</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<meta name="claude:search" content="Interactive performance dashboard for a recruitment calling team. It reads a Google Sheet of call logs live and shows two tabs: BDA-wise and Source-wise analysis with a funnel from calls to connected, interested, scheduled, walk-ins and selected, sortable leaderboards, daily trends and reason breakdowns. Also called a call-centre scorecard or lead-source funnel report.">
+<style>
+:root{color-scheme:light;--bg:#eaf5f2;--page:linear-gradient(180deg,#d9f0ea 0,#eef6f1 360px,#f6f3ea 100%);--surface:#fff;--text:#14302c;--text2:#587470;--line:#dbe9e5;--line2:#c3d9d3;--s1:#0b9a8d;--s2:#f2683c;--s3:#8267d8;--s4:#e3a008;--s5:#e0558a;--s6:#93a5a2;--accent:#0a7f75;--on-accent:#fff;--on-s1:#03231f;--hover:#e6f4f0;--ok:#0a7a1e;--warn:#9a6700;--hero:linear-gradient(115deg,#075f58 0%,#0b8f83 52%,#46bba6 100%);--shadow:0 2px 4px rgba(20,60,55,.05),0 10px 28px rgba(20,60,55,.07)}
+@media (prefers-color-scheme:dark){:root:where(:not([data-theme="light"])){color-scheme:dark;--bg:#0a1315;--page:linear-gradient(180deg,#0c1f21 0,#0a1315 420px);--surface:#121d1f;--text:#e6f3f0;--text2:#8fa9a5;--line:#1e2f31;--line2:#2b4144;--s1:#1aa89a;--s2:#e76624;--s3:#9887ef;--s4:#d28e05;--s5:#e24d8b;--s6:#6f8381;--accent:#1aa89a;--on-accent:#03231f;--on-s1:#03231f;--hover:#16292b;--ok:#0aac23;--warn:#d28e05;--hero:linear-gradient(115deg,#052c29 0%,#0a5a53 55%,#127a70 100%);--shadow:none}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0a1315;--page:linear-gradient(180deg,#0c1f21 0,#0a1315 420px);--surface:#121d1f;--text:#e6f3f0;--text2:#8fa9a5;--line:#1e2f31;--line2:#2b4144;--s1:#1aa89a;--s2:#e76624;--s3:#9887ef;--s4:#d28e05;--s5:#e24d8b;--s6:#6f8381;--accent:#1aa89a;--on-accent:#03231f;--on-s1:#03231f;--hover:#16292b;--ok:#0aac23;--warn:#d28e05;--hero:linear-gradient(115deg,#052c29 0%,#0a5a53 55%,#127a70 100%);--shadow:none}
+*{box-sizing:border-box}
+body{margin:0;background-color:var(--bg);background-image:var(--page);background-repeat:no-repeat;color:var(--text);font:14px/1.45 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+button,select,input{font:inherit;color:inherit}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.wrap{max-width:1280px;margin:0 auto;padding:20px 20px 48px}
+header.top{position:relative;overflow:hidden;display:flex;flex-wrap:wrap;gap:14px 20px;align-items:flex-end;justify-content:space-between;margin-bottom:16px;padding:28px 30px;min-height:178px;border-radius:24px;color:#fff;background:var(--hero);box-shadow:var(--shadow)}
+header.top .art{position:absolute;right:0;top:0;height:100%;width:64%;pointer-events:none}
+header.top>*:not(.art){position:relative;z-index:1}
+header.top .status{align-self:flex-start;margin-left:auto}
+header.top .brand{align-self:flex-end}
+.brand{display:flex;align-items:center;gap:18px;min-width:0}
+.logo{position:relative;display:flex;align-items:center;justify-content:center;min-width:60px;height:56px;max-width:190px;padding:0 12px;border:1.5px dashed rgba(255,255,255,.7);border-radius:14px;color:#fff;font-size:12px;cursor:pointer;background:rgba(255,255,255,.14)}
+.logo:hover{background:rgba(255,255,255,.26)}
+.logo.has{border:0;background:rgba(255,255,255,.95);padding:6px 12px}
+.logo img{max-height:44px;max-width:170px;display:block}
+.logo .rm{position:absolute;top:-8px;right:-8px;width:20px;height:20px;border-radius:50%;border:1px solid var(--line2);background:var(--surface);color:var(--text2);cursor:pointer;font-size:12px;line-height:1;padding:0;display:none}
+.logo.has:hover .rm{display:block}
+header.top .btn,header.top .chip{background:rgba(0,45,40,.30);color:#fff;border-color:rgba(255,255,255,.42);backdrop-filter:blur(6px)}
+header.top .btn:hover{background:rgba(0,45,40,.5)}
+header.top .sub{color:rgba(255,255,255,.92)}
+header.top .dot{box-shadow:0 0 0 2px rgba(255,255,255,.5)}
+@media (max-width:700px){header.top{padding:22px 18px}header.top .art{width:100%;opacity:.4}h1{font-size:24px}}
+.foot{margin-top:28px;height:90px;border-radius:24px;overflow:hidden;opacity:.9}.foot svg{display:block;width:100%;height:100%}
+h1{font-size:30px;margin:0;font-weight:700;letter-spacing:-.025em;color:#fff;text-shadow:0 1px 12px rgba(0,0,0,.18)}
+.sub{color:var(--text2);font-size:12.5px;margin-top:2px}
+.status{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line2);background:var(--surface);border-radius:999px;padding:4px 10px;font-size:12.5px;color:var(--text2)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--s6)}
+.dot.live{background:var(--ok)}.dot.err{background:#d92d20}.dot.busy{background:var(--s4)}
+.btn{border:1px solid var(--line2);background:var(--surface);border-radius:8px;padding:6px 12px;cursor:pointer}
+.btn:hover{background:var(--hover)}
+.btn:focus-visible,select:focus-visible,input:focus-visible,th button:focus-visible,tr[tabindex]:focus-visible{outline:2px solid var(--s1);outline-offset:2px}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.banner{border:1px solid var(--line2);background:var(--surface);border-left:4px solid var(--s4);border-radius:8px;padding:10px 14px;margin:0 0 14px;display:none}
+.banner.show{display:block}.banner b{font-weight:600}.banner .row{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+</style>
+<div class="wrap">
+<header class="top">
+  <svg class="art" viewBox="0 0 700 240" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">
+    <defs>
+      <linearGradient id="pet" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffc6dc"/><stop offset="1" stop-color="#fff7fa"/></linearGradient>
+      <linearGradient id="pet2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff9cc2"/><stop offset="1" stop-color="#ffe3ee"/></linearGradient>
+      <linearGradient id="pad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2fae82"/><stop offset="1" stop-color="#0d6a50"/></linearGradient>
+      <radialGradient id="sun" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#fff" stop-opacity=".6"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+      <g id="lotus">
+        <g fill="url(#pet2)"><ellipse cx="0" cy="-34" rx="15" ry="38" transform="rotate(-64)"/><ellipse cx="0" cy="-34" rx="15" ry="38" transform="rotate(64)"/><ellipse cx="0" cy="-38" rx="16" ry="42" transform="rotate(-36)"/><ellipse cx="0" cy="-38" rx="16" ry="42" transform="rotate(36)"/></g>
+        <g fill="url(#pet)"><ellipse cx="0" cy="-36" rx="14" ry="40" transform="rotate(-16)"/><ellipse cx="0" cy="-36" rx="14" ry="40" transform="rotate(16)"/><ellipse cx="0" cy="-42" rx="17" ry="46"/></g>
+        <ellipse cx="0" cy="-6" rx="10" ry="5" fill="#ffd54a"/>
+      </g>
+      <path id="leaf" d="M0 0C10-62 52-112 116-134 104-72 62-20 0 0Z"/>
+    </defs>
+    <circle cx="440" cy="80" r="150" fill="url(#sun)"/>
+    <g fill="#fff"><g opacity=".16" transform="translate(300 250)"><use href="#leaf" transform="rotate(-18)"/><use href="#leaf" transform="rotate(8) scale(.85)"/><use href="#leaf" transform="rotate(32) scale(.7)"/></g>
+    <g opacity=".12" transform="translate(690 250) scale(-1 1)"><use href="#leaf" transform="rotate(-12)"/><use href="#leaf" transform="rotate(14) scale(.8)"/></g></g>
+    <path d="M0 206C80 192 160 222 240 206S400 190 480 206 620 222 700 202V240H0Z" fill="#fff" opacity=".10"/>
+    <path d="M0 222C90 208 170 236 260 222S430 208 520 222 640 234 700 220V240H0Z" fill="#fff" opacity=".14"/>
+    <g fill="none" stroke="#fff"><ellipse cx="520" cy="228" rx="130" ry="15" stroke-opacity=".28"/><ellipse cx="520" cy="228" rx="96" ry="10" stroke-opacity=".42"/></g>
+    <ellipse cx="520" cy="228" rx="80" ry="12" fill="url(#pad)"/>
+    <use href="#lotus" transform="translate(520 222) scale(.85)"/>
+    <ellipse cx="612" cy="232" rx="40" ry="7" fill="url(#pad)"/>
+    <use href="#lotus" transform="translate(612 230) scale(.5)"/>
+    <g><ellipse cx="662" cy="230" rx="26" ry="8" fill="#efe7da"/><ellipse cx="662" cy="220" rx="19" ry="7" fill="#dcd2c1"/><ellipse cx="662" cy="212" rx="12" ry="5" fill="#cbbfac"/><ellipse cx="658" cy="210" rx="4.5" ry="2" fill="#fff" opacity=".5"/></g>
+    <g fill="none" stroke="#fff" stroke-opacity=".7"><circle cx="400" cy="70" r="8"/><circle cx="430" cy="44" r="5"/><circle cx="372" cy="110" r="4"/><circle cx="580" cy="60" r="6"/><circle cx="610" cy="96" r="3.5"/><circle cx="470" cy="30" r="3"/></g>
+  </svg>
+  <div class="brand">
+    <label class="logo" id="logoSlot" for="logoFile" title="Add your company logo (stays in this browser)"><img id="logoImg" alt="Company logo" hidden><span id="logoHint">+ Add logo</span><button type="button" class="rm" id="logoRm" aria-label="Remove logo">×</button><input id="logoFile" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" hidden></label>
+    <div><h1>BDA and Source Performance</h1><div class="sub" id="sub">Connecting to your Google Sheet…</div></div>
+  </div>
+  <div class="status">
+    <span class="chip" id="stat"><span class="dot busy" id="dot"></span><span id="statTxt">Loading</span></span>
+    <button class="btn" id="refresh" type="button">Refresh</button>
+    <label class="btn" for="file" style="cursor:pointer">Upload CSV<input id="file" type="file" accept=".csv,text/csv" hidden></label>
+    <button class="btn" id="theme" type="button" aria-label="Toggle light or dark theme">Theme</button>
+  </div>
+</header>
+<div class="banner" id="banner" role="status"></div>
+
+<style>
+.bar-filters{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(8px);padding:8px 0 10px;display:flex;flex-wrap:wrap;gap:10px 14px;align-items:flex-end;border-bottom:1px solid var(--line);margin-bottom:14px}
+.f{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--text2)}
+.f select,.f input{background:var(--surface);border:1px solid var(--line2);border-radius:8px;padding:6px 8px;color:var(--text);min-width:130px}
+.presets{display:flex;gap:6px;flex-wrap:wrap}
+.pill{border:1px solid var(--line2);background:var(--surface);border-radius:999px;padding:5px 11px;cursor:pointer;font-size:12.5px}
+.pill[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.tabs{display:flex;gap:4px;margin-left:auto;background:var(--surface);border:1px solid var(--line2);border-radius:10px;padding:3px}
+.tab{border:0;background:transparent;border-radius:8px;padding:6px 16px;cursor:pointer;font-weight:550;color:var(--text2)}
+.tab[aria-selected="true"]{background:var(--accent);color:var(--on-accent);box-shadow:0 2px 8px rgba(10,127,117,.35)}
+</style>
+<div class="bar-filters" id="filters" hidden>
+  <div class="f"><span>From</span><input type="date" id="from"></div>
+  <div class="f"><span>To</span><input type="date" id="to"></div>
+  <div class="presets" id="presets" role="group" aria-label="Date presets">
+    <button class="pill" data-p="all" aria-pressed="true" type="button">All time</button>
+    <button class="pill" data-p="30" aria-pressed="false" type="button">Last 30 days</button>
+    <button class="pill" data-p="7" aria-pressed="false" type="button">Last 7 days</button>
+    <button class="pill" data-p="1" aria-pressed="false" type="button">Latest day</button>
+  </div>
+  <div class="f"><span>Count by</span><div class="seg" id="modeSeg" role="group" aria-label="Count by rows or unique" style="margin-bottom:0"><button type="button" data-mode="r" aria-pressed="true">Rows</button><button type="button" data-mode="u" aria-pressed="false">Unique</button></div></div>
+  <div class="f" id="xfWrap"><span id="xfLabel">Source</span><select id="xf"></select></div>
+  <div class="tabs" role="tablist" aria-label="Dashboard view">
+    <button class="tab" role="tab" id="tabBda" aria-selected="true" type="button">BDA</button>
+    <button class="tab" role="tab" id="tabSrc" aria-selected="false" type="button">Source</button>
+    <button class="tab" role="tab" id="tabLb" aria-selected="false" type="button">Leaderboard</button>
+  </div>
+</div>
+
+<style>
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:14px}
+.kpi{--c:var(--s1);background:linear-gradient(160deg,var(--surface) 50%,color-mix(in srgb,var(--c) 9%,var(--surface)));border:1px solid var(--line);border-radius:16px;padding:14px 16px;box-shadow:var(--shadow);position:relative;overflow:hidden}
+.kpi::before{content:"";position:absolute;left:0;right:0;top:0;height:3px;background:var(--c)}
+.kpi:nth-child(7){--c:var(--s2)}.kpi:nth-child(8){--c:var(--s4)}
+.kpi .ico{position:absolute;right:12px;top:14px;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,var(--c) 15%,transparent);color:var(--c)}
+.kpi .ico svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.kpi .l{font-size:11.5px;color:var(--text2);text-transform:uppercase;letter-spacing:.04em;font-weight:550}
+.kpi .l{padding-right:40px}
+.kpi .v{font-size:28px;font-weight:700;letter-spacing:-.02em;margin-top:2px;font-variant-numeric:tabular-nums}
+.kpi .n{font-size:11.5px;color:var(--text2)}
+.card{background:var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M100 0C58 6 18 32 4 84 56 78 92 46 100 0Z' fill='%230b9a8d' fill-opacity='.07'/%3E%3Cpath d='M100 0C84 32 58 58 24 76' stroke='%230b9a8d' stroke-opacity='.14' fill='none'/%3E%3C/svg%3E") no-repeat right -14px top -14px/110px;border:1px solid var(--line);border-radius:14px;padding:16px 18px;min-width:0;box-shadow:var(--shadow)}
+.card h2{font-size:15px;margin:0 0 2px;font-weight:650;letter-spacing:-.01em}
+.card .hint{font-size:12px;color:var(--text2);margin-bottom:10px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px}
+@media (max-width:900px){.grid2{grid-template-columns:1fr}.tabs{margin-left:0}}
+.empty{color:var(--text2);padding:20px 0;text-align:center}
+</style>
+<div id="app" hidden>
+  <div class="kpis" id="kpis"></div>
+  <details class="card" id="dupCard" style="margin-bottom:14px"><summary id="dupSum" style="cursor:pointer;font-weight:600"></summary>
+    <div class="hint" style="margin-top:8px">Rows in the sheet versus distinct people for the current filters. Switch <b>Count by</b> to Unique to run the whole dashboard on the distinct counts.</div>
+    <div class="tblwrap" id="dup"></div></details>
+
+  <style>
+  .tblwrap{overflow-x:auto}
+  table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+  th,td{padding:7px 10px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+  th:first-child,td:first-child{text-align:left}
+  th{font-size:11.5px;color:var(--text2);font-weight:600;text-transform:uppercase;letter-spacing:.03em;position:sticky;top:0;background:var(--surface)}
+  th button{all:unset;cursor:pointer;display:inline-flex;gap:4px;align-items:center}
+  th button:hover{color:var(--text)}
+  tbody tr[tabindex]{cursor:pointer}
+  tbody tr[tabindex]:hover{background:var(--hover)}
+  tr[aria-selected="true"]{background:var(--hover);box-shadow:inset 3px 0 0 var(--s1)}
+  tfoot td{font-weight:600;border-bottom:0}
+  .cellbar{display:flex;align-items:center;gap:8px;justify-content:flex-end}
+  .cellbar i{display:block;height:8px;border-radius:0 4px 4px 0;background:var(--s1);min-width:1px}
+  #mix th,#mix td{padding:7px 6px;font-size:13px}
+  #mix .cellbar i{max-width:48px}
+  .low{font-size:10.5px;color:var(--warn);border:1px solid var(--warn);border-radius:4px;padding:0 4px;margin-left:6px}
+  </style>
+  <div class="card" id="tblCard" style="margin-bottom:14px">
+    <h2 id="tblTitle">Leaderboard</h2>
+    <div class="hint" id="tblHint">Click a column to sort. Click a row to open its profile below.</div>
+    <div class="tblwrap" id="tbl"></div>
+  </div>
+
+  <div class="card" id="scatterCard" style="margin-bottom:14px" hidden>
+    <h2>Connect rate vs walk-in yield</h2>
+    <div class="hint">Each dot is a source with at least 30 calls. Up and to the right is better. Hover a dot for details, click it to open its profile.</div>
+    <div id="scatter"></div>
+  </div>
+
+  <style>
+  .pod{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:10px 0 14px}
+  @media (max-width:700px){.pod{grid-template-columns:1fr}}
+  .pc{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--bg)}
+  .pc .r{font-size:12px;color:var(--text2)}.pc .n{font-weight:620;font-size:15px;margin-top:2px;overflow:hidden;text-overflow:ellipsis}
+  .pc .v{font-size:28px;font-weight:650;letter-spacing:-.02em;font-variant-numeric:tabular-nums}.pc .s{font-size:12px;color:var(--text2)}
+  .dbar{display:flex;flex-direction:column;gap:3px;min-width:150px}.dbar i{display:block;height:7px;border-radius:0 4px 4px 0;min-width:1px}
+  td.rk{text-align:center;color:var(--text2);width:42px}
+  td.on,th.on{font-weight:650;color:var(--text)}
+  .ctl{display:flex;flex-wrap:wrap;gap:8px}
+  .ctl .seg{margin-bottom:0}
+  </style>
+  <div id="lbWrap" hidden>
+    <div class="card" style="margin-bottom:14px">
+      <div class="charthead"><div><h2>Leaderboard: walk-ins and PR</h2><div class="hint" id="lbHint"></div></div>
+        <div class="ctl"><div class="seg" id="lbEnt" role="group" aria-label="Rank"></div><div class="seg" id="lbBy" role="group" aria-label="Rank by"></div></div></div>
+      <div class="legend" style="margin-bottom:4px"><span><i style="background:var(--s1)"></i>Walk-ins</span><span><i style="background:var(--s2)"></i>PR done</span></div>
+      <div class="pod" id="podium"></div>
+      <div class="tblwrap" id="lbTbl"></div>
+      <div class="hint" id="lbNote" style="margin-top:8px"></div>
+    </div>
+  </div>
+  <div id="profile">
+  <div style="display:flex;align-items:center;gap:10px;margin:18px 0 8px">
+    <h2 style="font-size:16px;margin:0" id="profTitle">Profile</h2>
+    <button class="btn" id="clearSel" type="button" hidden>Show all</button>
+  </div>
+
+  <style>
+  .frow{display:grid;grid-template-columns:110px 1fr;gap:10px;align-items:center;margin:7px 0}
+  .frow .nm{font-size:12.5px;color:var(--text2)}
+  .ftrack{position:relative;height:26px}
+  .ffill{height:100%;background:var(--s1);border-radius:0 6px 6px 0;min-width:2px}
+  .fval{position:absolute;left:0;top:0;height:100%;display:flex;align-items:center;padding-left:8px;font-size:12.5px;font-weight:600;white-space:nowrap}
+  .fval.out{color:var(--text)}.fval.in{color:var(--on-s1)}
+  .stack{display:flex;gap:2px;height:22px;margin:6px 0 10px}
+  .stack div{border-radius:4px;min-width:2px}
+  .legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12.5px;color:var(--text2)}
+  .legend span{display:inline-flex;gap:6px;align-items:center}
+  .legend i{width:10px;height:10px;border-radius:3px;display:inline-block}
+  .legend b{color:var(--text);font-weight:600}
+  .rbar{display:grid;grid-template-columns:minmax(120px,190px) 1fr 44px;gap:8px;align-items:center;margin:5px 0;font-size:12.5px}
+  .rbar .t{height:10px;background:var(--line);border-radius:5px;overflow:hidden}
+  .rbar .t i{display:block;height:100%;background:var(--s1);border-radius:0 5px 5px 0}
+  .rbar .c{text-align:right;font-variant-numeric:tabular-nums;color:var(--text2)}
+  .seg{display:inline-flex;border:1px solid var(--line2);border-radius:8px;overflow:hidden;margin-bottom:8px}
+  .seg button{border:0;background:var(--surface);padding:4px 10px;cursor:pointer;font-size:12.5px}
+  .seg button[aria-pressed="true"]{background:var(--accent);color:var(--on-accent)}
+  .charthead{display:flex;flex-wrap:wrap;gap:6px 14px;justify-content:space-between;align-items:center}
+  svg text{fill:var(--text2);font-size:11px}
+  svg .gl{stroke:var(--line);stroke-width:1}
+  svg .ax{stroke:var(--line2);stroke-width:1}
+  </style>
+  <div class="grid2">
+    <div class="card"><h2>Funnel</h2><div class="hint">Calls to selected. The % beside each step is its share of the step above. Steps are counted from log rows, so a step can occasionally exceed the one above it.</div><div id="funnel"></div></div>
+    <div class="card"><h2>Call outcomes</h2><div class="hint">What happened on each call attempt.</div><div id="callstat"></div></div>
+  </div>
+  <div class="card" style="margin-bottom:14px">
+    <div class="charthead"><div><h2>Activity over time</h2><div class="hint" id="trendHint"></div></div>
+      <div><div class="seg" id="metricSeg" role="group" aria-label="Metric"></div> <div class="seg" id="gran" role="group" aria-label="Granularity"></div></div></div>
+    <div id="trend"></div>
+  </div>
+  <div class="grid2">
+    <div class="card"><h2 id="mixTitle">Mix</h2><div class="hint" id="mixHint"></div><div class="tblwrap" id="mix"></div></div>
+    <div class="card"><h2>Why leads drop out</h2><div class="hint">Top irrelevancy reasons logged on these calls.</div><div id="irr"></div>
+      <h2 style="margin-top:16px">Walk-in outcomes</h2><div class="hint">What happened after the walk-in.</div><div id="walkout"></div></div>
+  </div>
+  <details class="card"><summary style="cursor:pointer;font-weight:600">How the numbers are defined</summary>
+    <div class="hint" style="margin-top:8px;line-height:1.7">
+      <b>Calls</b> = one row in the sheet (a call attempt). In <b>Unique</b> mode this becomes <b>Unique leads</b>: distinct Lead ID / Pro ID (column F), or phone number (column G) for rows with no ID. Connected, Interested and Scheduled count leads with at least one matching row. Walk-ins, Selected and PR done count distinct Pro IDs (column R), falling back to the lead ID or phone where no Pro ID is filled yet. PR pending = selected partners with no PR-done row. Call outcomes and reasons always count log rows. &nbsp;<b>Connected</b> = Call Status is Connected. &nbsp;<b>Interested</b> = Relevancy is Interested, Interested Later or Will Decide. &nbsp;<b>Scheduled</b> = Lead Status is Scheduled or Rescheduled. &nbsp;<b>Walk-ins</b> = Lead Status is Walked In. &nbsp;<b>Selected</b> = Walk In Status is Selected. &nbsp;<b>PR done</b> = a Selected partner whose PR Complete (column T) is Yes. &nbsp;<b>PR pending</b> = Selected partner whose PR Complete is No or blank.<br>
+      <b>Walk-ins per 100 calls</b> = Walk-ins ÷ Calls × 100. &nbsp;<b>Selected ÷ Walk-ins</b> = Selected ÷ Walk-ins. &nbsp;<b>PR ÷ selected</b> = PR done ÷ Selected. &nbsp;<b>PR ÷ walk-ins</b> (leaderboard) = PR done ÷ Walk-ins. &nbsp;<b>Unique lead IDs</b> counts distinct values in the Lead ID / Pro ID column (rows logged by phone number have no ID). &nbsp;Sources come from column C, BDAs from column B (email prefix shown).
+    </div></details>
+  </div>
+</div>
+<div id="empty" class="card empty" hidden></div>
+<div class="foot" aria-hidden="true"><svg viewBox="0 0 1200 90" preserveAspectRatio="none"><defs><linearGradient id="fw" x1="0" x2="1"><stop offset="0" stop-color="#0b9a8d"/><stop offset="1" stop-color="#46bba6"/></linearGradient></defs><path d="M0 40C150 10 300 70 450 40S750 10 900 40 1100 70 1200 30V90H0Z" fill="url(#fw)" opacity=".28"/><path d="M0 60C160 30 320 86 480 58S780 34 940 60 1120 80 1200 52V90H0Z" fill="url(#fw)" opacity=".4"/><path d="M0 76C200 56 360 92 560 74S900 60 1060 78 1160 84 1200 72V90H0Z" fill="url(#fw)" opacity=".6"/></svg></div>
+</div>
+<div id="tip" role="tooltip" style="position:fixed;pointer-events:none;z-index:20;background:#191919;color:#fff;border-radius:8px;padding:6px 9px;font-size:12px;white-space:pre-line;display:none;max-width:260px;box-shadow:0 4px 14px rgba(0,0,0,.25)"></div>
+
+<script>
+"use strict";
+const FILE_ID="17zUEb2ykFwDktYdeZ1wMpLjwSDEchLkoDdWnfNKNwSU";
+const SERVER="Google Drive";
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt=n=>Number(n).toLocaleString("en-IN");
+const pct=(a,b,d=1)=>b?(a/b*100).toFixed(d)+"%":"–";
+const per100=(a,b)=>b?(a/b*100).toFixed(1):"–";
+
+/* ---------- state ---------- */
+const S={rows:[],mode:"r",tab:"bda",lbEnt:"bda",lbBy:"walk",from:"",to:"",xf:"",sel:"",sort:{bda:{k:"calls",d:-1},src:{k:"calls",d:-1}},metric:"calls",gran:"auto",min:"",max:"",loadedAt:null,origin:""};
+const LOW_N=30;
+
+/* ---------- parsing ---------- */
+function parseCSV(t,delim=","){const rows=[];let row=[],f="",q=false;for(let i=0;i<t.length;i++){const c=t[i];if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=c}else if(c==='"')q=true;else if(c===delim){row.push(f);f=""}else if(c==="\n"){row.push(f);rows.push(row);row=[];f=""}else if(c!=="\r")f+=c}if(f!==""||row.length){row.push(f);rows.push(row)}return rows}
+function parseTs(s){const m=/^\s*(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2}))?/.exec(s||"");if(m){const ms=Date.UTC(+m[3],+m[1]-1,+m[2]);return ms}const t=Date.parse(s);if(!isNaN(t)){const d=new Date(t);return Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())}return null}
+const dkey=ms=>new Date(ms).toISOString().slice(0,10);
+const normPh=v=>{v=String(v||"").trim();if(!v)return"";if(/e\+?\d/i.test(v)){const n=Number(v);if(isFinite(n))v=n.toFixed(0)}const d=v.replace(/\D/g,"");return d.length>=10?d.slice(-10):d};
+function buildRows(table){
+  if(!table.length)throw new Error("empty");
+  const head=table[0].map(h=>h.trim().toLowerCase());
+  const ix=(names,fb)=>{for(const n of names){const i=head.indexOf(n);if(i>=0)return i}return fb};
+  const C={ts:ix(["timestamp"],0),bda:ix(["email address"],1),src:ix(["source type"],2),id:ix(["lead id/ pro id","lead id/pro id"],5),ls:ix(["lead status"],7),cs:ix(["call status"],8),rel:ix(["relevancy"],9),irr:ix(["irrelevancy reason"],11),ws:ix(["walk in status"],14),rej:ix(["reject/ pending on-hold reason","reject/ pending on hold reason"],16),pr:ix(["pr complete"],19),ph:ix(["phone number"],6),pro:ix(["pro id"],17)};
+  const out=[];let skipped=0;
+  for(let i=1;i<table.length;i++){
+    const r=table[i];if(!r||r.every(x=>!String(x).trim()))continue;
+    const ms=parseTs(r[C.ts]);const email=(r[C.bda]||"").trim().toLowerCase();
+    if(ms==null||!email){skipped++;continue}
+    const g=k=>(r[C[k]]||"").trim();
+    const cs=g("cs"),rel=g("rel"),ls=g("ls"),ws=g("ws"),pr=g("pr");const isSel=ws==="Selected";
+    const idv=g("id").toLowerCase(),phv=normPh(r[C.ph]),prov=g("pro").toLowerCase();const lk=idv?"id:"+idv:phv?"ph:"+phv:"row:"+i;
+    out.push({lk,pk:prov?"pro:"+prov:lk,hasPro:!!prov,ms,d:dkey(ms),bda:email.split("@")[0].replace(/\.ext$/,""),src:g("src")||"(blank)",id:g("id"),cs:cs||"Not logged",rel,ls,ws,
+      irr:g("irr").replace("Illetrate","Illiterate"),rej:g("rej"),
+      conn:cs==="Connected",int:rel==="Interested"||rel==="Interested Later"||rel==="Will Decide",
+      sched:ls==="Scheduled"||ls==="Rescheduled",walk:ls==="Walked In",sel:isSel,prYes:isSel&&pr.toLowerCase()==="yes",prNo:isSel&&pr.toLowerCase()!=="yes"});
+  }
+  if(!out.length)throw new Error("no usable rows");
+  out.skipped=skipped;return out;
+}
+
+/* ---------- live read from Drive ---------- */
+function b64ToText(b){const bin=atob(b.replace(/\s/g,""));const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return new TextDecoder("utf-8").decode(u)}
+function candidates(res){const out=[];const add=v=>{if(typeof v==="string"&&v.length>40)out.push(v)};const walk=(v,d)=>{if(d>3||v==null)return;if(typeof v==="string")add(v);else if(Array.isArray(v))v.forEach(x=>walk(x,d+1));else if(typeof v==="object")Object.values(v).forEach(x=>walk(x,d+1))};walk(res.payload,0);(res.content||[]).forEach(b=>b&&b.type==="text"&&add(b.text));return out}
+function toTable(text){const head=text.slice(0,600).toLowerCase();if(!head.includes("timestamp"))return null;const first=text.slice(0,text.indexOf("\n")>0?text.indexOf("\n"):600);const delim=(first.match(/\t/g)||[]).length>(first.match(/,/g)||[]).length?"\t":",";const t=parseCSV(text,delim);return t[0]&&t[0].length>5?t:null}
+function extract(res){for(const c of candidates(res)){let t=toTable(c);if(t)return t;if(/^[A-Za-z0-9+/=\s]+$/.test(c.slice(0,200))){try{t=toTable(b64ToText(c));if(t)return t}catch(e){}}try{const j=JSON.parse(c);for(const v of Object.values(j||{})){if(typeof v==="string"){t=toTable(v)||(()=>{try{return toTable(b64ToText(v))}catch(e){return null}})();if(t)return t}}}catch(e){}}return null}
+let mcp=null,loading=false;
+async function loadLive(user){
+  if(loading)return;loading=true;setStatus("busy","Reading Google Sheet…");$("refresh").disabled=true;
+  try{
+    if(!mcp)mcp=await claude.use("mcp");
+    if(!mcp){setStatus("err","Live read unavailable");showBanner("<b>Live Google Sheet read isn't available in this view.</b> Open this dashboard inside Claude (claude.ai) to read the sheet live, or use <b>Upload CSV</b> to load an exported copy.");return}
+    let table=null,lastErr=null;
+    try{const r=await mcp.callTool(SERVER,"download_file_content",{fileId:FILE_ID,exportMimeType:"text/csv"},{cache:false});table=extract(r)}catch(e){lastErr=e;if(["needs_reauth","server_not_connected","selection_required","not_in_manifest","approval_required","blocked_by_policy"].includes(e.code))throw e}
+    if(!table){try{const r=await mcp.callTool(SERVER,"read_file_content",{fileId:FILE_ID},{cache:false});table=extract(r)}catch(e){lastErr=lastErr||e}}
+    if(!table)throw lastErr||{code:"unrecognized"};
+    setData(buildRows(table),"Google Sheet (live)");
+  }catch(e){liveError(e)}
+  finally{loading=false;$("refresh").disabled=false}
+}
+function liveError(e){
+  const c=e&&e.code;setStatus("err","Couldn't read sheet");
+  const retry='<div class="row"><button class="btn primary" id="retry" type="button">Try again</button></div>';
+  let m;
+  if(c==="server_not_connected"||c==="selection_required")m="<b>Google Drive isn't connected.</b> Connect it in claude.ai under Settings → Connectors, then try again."+retry;
+  else if(c==="needs_reauth")m="<b>Google Drive needs you to sign in again.</b> Reconnect it in claude.ai under Settings → Connectors, then try again."+retry;
+  else if(c==="approval_required"||c==="consent_required")m="<b>This dashboard needs your approval to read the sheet.</b> Click below and allow access when Claude asks."+'<div class="row"><button class="btn primary" id="retry" type="button">Allow and load</button></div>';
+  else if(c==="not_in_manifest"||c==="blocked_by_policy")m="<b>Access to Google Drive was declined or is blocked for this page.</b> Allow the connector for this dashboard, or use <b>Upload CSV</b> instead.";
+  else if(c==="response_too_large")m="<b>The sheet is too large to read in one go through the connector.</b> Use <b>Upload CSV</b> for now; tell Claude and it can switch the dashboard to a lighter read."+retry;
+  else if(c==="tool_error")m="<b>Google Drive couldn't open the sheet</b> — check that you have access to it. "+esc(e.message&&e.message.length<200?e.message:"")+retry;
+  else if(c==="unrecognized")m="<b>Got a response from Drive but couldn't recognise the sheet's columns.</b> Use <b>Upload CSV</b> meanwhile, and tell Claude so it can adjust the reader."+retry;
+  else m="<b>Couldn't read the sheet right now.</b> "+(e&&e.retryable?"This is usually temporary.":"")+retry;
+  showBanner(m);const b=$("retry");if(b)b.onclick=()=>loadLive(true);
+}
+function showBanner(h){const b=$("banner");b.innerHTML=h;b.classList.add("show")}
+function hideBanner(){$("banner").classList.remove("show")}
+function setStatus(k,t){$("dot").className="dot "+k;$("statTxt").textContent=t}
+
+/* ---------- data in ---------- */
+function setData(rows,origin){
+  S.rows=rows;S.origin=origin;S.loadedAt=new Date();
+  S.min=rows.reduce((a,r)=>r.d<a?r.d:a,"9999");S.max=rows.reduce((a,r)=>r.d>a?r.d:a,"0000");
+  if(!S.from||S.from<S.min)S.from=S.min;if(!S.to||S.to>S.max||S.preset)S.to=S.max;
+  if(S.preset)applyPreset(S.preset,true);
+  $("from").min=$("to").min=S.min;$("from").max=$("to").max=S.max;
+  hideBanner();
+  const t=S.loadedAt.toLocaleTimeString([],{hour:"numeric",minute:"2-digit"});
+  setStatus(origin.includes("live")?"live":"busy",origin+" · updated "+t);
+  $("sub").textContent=fmt(rows.length)+" call rows · "+S.min+" to "+S.max+(rows.skipped?" · "+rows.skipped+" rows skipped (no timestamp or BDA)":"");
+  $("filters").hidden=false;$("app").hidden=false;
+  fillCross();syncPresets();renderAll();
+}
+
+/* ---------- filters ---------- */
+function applyPreset(p,quiet){
+  S.preset=p;if(p==="all"){S.from=S.min;S.to=S.max}else{const n=+p;const end=new Date(S.max+"T00:00:00Z").getTime();const start=new Date(end-(n-1)*864e5).toISOString().slice(0,10);S.from=start<S.min?S.min:start;S.to=S.max}
+  $("from").value=S.from;$("to").value=S.to;if(!quiet){syncPresets();renderAll()}
+}
+function syncPresets(){$("from").value=S.from;$("to").value=S.to;document.querySelectorAll("#presets .pill").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.p===S.preset)))}
+function fillCross(){
+  const key=S.tab==="bda"?"src":"bda";const vals=[...new Set(S.rows.map(r=>r[key]))].sort((a,b)=>a.localeCompare(b));
+  $("xfLabel").textContent=S.tab==="bda"?"Source":"BDA";
+  const sel=$("xf");sel.innerHTML="";const o=document.createElement("option");o.value="";o.textContent=S.tab==="bda"?"All sources":"All BDAs";sel.appendChild(o);
+  vals.forEach(v=>{const x=document.createElement("option");x.value=v;x.textContent=v;sel.appendChild(x)});
+  if(!vals.includes(S.xf))S.xf="";sel.value=S.xf;
+}
+const inRange=r=>r.d>=S.from&&r.d<=S.to;
+function dateRows(){return S.rows.filter(inRange)}
+function viewRows(){const xk=S.tab==="bda"?"src":"bda";return dateRows().filter(r=>!S.xf||r[xk]===S.xf)}
+
+/* ---------- aggregation ---------- */
+function aggBoth(rows){
+  const r={calls:0,conn:0,int:0,sched:0,walk:0,sel:0,prYes:0,prNo:0};
+  const L=new Set(),C=new Set(),I=new Set(),Sc=new Set(),W=new Set(),Se=new Set(),P=new Set(),N=new Set();
+  for(const x of rows){r.calls++;L.add(x.lk);if(x.conn){r.conn++;C.add(x.lk)}if(x.int){r.int++;I.add(x.lk)}if(x.sched){r.sched++;Sc.add(x.lk)}if(x.walk){r.walk++;W.add(x.pk)}if(x.sel){r.sel++;Se.add(x.pk)}if(x.prYes){r.prYes++;P.add(x.pk)}if(x.prNo){r.prNo++;N.add(x.pk)}}
+  let nn=0;for(const k of N)if(!P.has(k))nn++;
+  return {r,u:{calls:L.size,conn:C.size,int:I.size,sched:Sc.size,walk:W.size,sel:Se.size,prYes:P.size,prNo:nn}};
+}
+function agg(rows){const b=aggBoth(rows);const a={...(S.mode==="u"?b.u:b.r)};a.uniq=b.u.calls;return a}
+const CL=()=>S.mode==="u"?"Unique leads":"Calls",UN=()=>S.mode==="u"?"leads":"calls";
+function groupBy(rows,k){const m=new Map();for(const r of rows){if(!m.has(r[k]))m.set(r[k],[]);m.get(r[k]).push(r)}return m}
+function countBy(rows,k,skip){const m=new Map();for(const r of rows){const v=r[k];if(!v||(skip&&skip.includes(v)))continue;m.set(v,(m.get(v)||0)+1)}return [...m].sort((a,b)=>b[1]-a[1])}
+function metricVal(a,k){switch(k){case"connp":return a.calls?a.conn/a.calls:-1;case"wpc":return a.calls?a.walk/a.calls:-1;case"spw":return a.walk?a.sel/a.walk:-1;case"prr":return a.sel?a.prYes/a.sel:-1;case"prw":return a.walk?a.prYes/a.walk:-1;default:return a[k]??0}}
+
+/* ---------- render ---------- */
+function renderAll(){
+  const rows=viewRows();
+  const entityKey=S.tab==="bda"?"bda":"src";
+  if(!rows.length){$("empty").hidden=false;$("empty").textContent="No calls match these filters. Widen the date range or clear the filter.";document.querySelectorAll("#app > :not(#empty)").forEach(e=>e.hidden=true);$("app").hidden=false;return}
+  $("empty").hidden=true;document.querySelectorAll("#app > :not(#empty)").forEach(e=>e.hidden=false);
+  const isLb=S.tab==="lb";
+  $("tblCard").hidden=isLb;$("profile").hidden=isLb;$("lbWrap").hidden=!isLb;$("xfWrap").hidden=isLb;$("scatterCard").hidden=S.tab!=="src";
+  if(isLb){renderKpis(rows);renderLb(rows);return}
+  renderKpis(rows);renderTable(rows,entityKey);if(S.tab==="src")renderScatter(rows);
+  const profRows=S.sel?rows.filter(r=>r[entityKey]===S.sel):rows;
+  const nm=S.tab==="bda"?"BDA":"source";
+  $("profTitle").textContent=S.sel?"Profile: "+S.sel+" ("+nm+")":"Profile: all "+(S.tab==="bda"?"BDAs":"sources");
+  $("clearSel").hidden=!S.sel;
+  renderFunnel(profRows);renderCallStat(profRows);renderTrend(profRows);renderMix(profRows);renderReasons(profRows);
+}
+function renderKpis(rows){
+  const a=agg(rows);
+  const t=[[CL(),fmt(a.calls),S.mode==="u"?"by lead ID, else phone":fmt(a.uniq)+" unique leads"],["Connect rate",pct(a.conn,a.calls),fmt(a.conn)+" connected"],["Interested",fmt(a.int),pct(a.int,a.conn)+" of connected"],["Scheduled",fmt(a.sched),""],["Walk-ins",fmt(a.walk),per100(a.walk,a.calls)+" per 100 "+UN()],["Selected",fmt(a.sel),pct(a.sel,a.walk)+" of walk-ins"],["PR done",fmt(a.prYes),pct(a.prYes,a.sel)+" of selected"],["PR pending",fmt(a.prNo),"selected, PR not done"]];
+  renderDup(rows);
+  const ICO=['<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/>','<path d="M4 18v-3M9 18v-6M14 18V9M19 18V5"/>','<path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/>','<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>','<path d="M6 21V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17M4 21h16M14 12h.01"/>','<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>','<circle cx="12" cy="9" r="5"/><path d="M9 14l-1 7 4-2 4 2-1-7"/>','<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'];
+  $("kpis").innerHTML=t.map(([l,v,n],i)=>`<div class="kpi"><div class="ico" aria-hidden="true"><svg viewBox="0 0 24 24">${ICO[i]||""}</svg></div><div class="l">${esc(l)}</div><div class="v">${esc(v)}</div><div class="n">${esc(n)}&nbsp;</div></div>`).join("");
+}
+function renderDup(rows){
+  const b=aggBoth(rows);const n=rows.length;
+  const withId=rows.filter(x=>x.lk.startsWith("id:")).length,withPh=rows.filter(x=>x.lk.startsWith("ph:")).length;
+  const pro=k=>rows.filter(x=>x[k]&&x.hasPro).length;
+  const L=[["Calls to unique leads",b.r.calls,b.u.calls,"Lead ID (col F); rows with no ID use phone (col G). "+fmt(withId)+" rows keyed by ID, "+fmt(withPh)+" by phone."],
+    ["Connected",b.r.conn,b.u.conn,"Same lead key as above."],
+    ["Interested",b.r.int,b.u.int,"Same lead key as above."],
+    ["Scheduled",b.r.sched,b.u.sched,"Same lead key as above."],
+    ["Walk-ins",b.r.walk,b.u.walk,"Pro ID (col R) when present ("+fmt(pro("walk"))+" of "+fmt(b.r.walk)+" rows); otherwise lead ID or phone."],
+    ["Selected",b.r.sel,b.u.sel,"Pro ID when present ("+fmt(pro("sel"))+" of "+fmt(b.r.sel)+" rows); otherwise lead ID or phone."],
+    ["PR done",b.r.prYes,b.u.prYes,"Pro ID ("+fmt(pro("prYes"))+" of "+fmt(b.r.prYes)+" rows)."],
+    ["PR pending",b.r.prNo,b.u.prNo,"Selected partners with no PR done row."]];
+  $("dupSum").textContent="Duplicate check: "+fmt(n)+" rows → "+fmt(b.u.calls)+" unique leads · "+fmt(b.r.walk)+" walk-in rows → "+fmt(b.u.walk)+" unique · "+fmt(b.r.prYes)+" PR rows → "+fmt(b.u.prYes)+" unique";
+  $("dup").innerHTML=`<table><thead><tr><th scope="col">Metric</th><th scope="col">Rows</th><th scope="col">Unique</th><th scope="col">Duplicates</th><th scope="col" style="text-align:left">How uniqueness is decided</th></tr></thead><tbody>${L.map(([l,r,u,h])=>`<tr><td>${esc(l)}</td><td>${fmt(r)}</td><td>${fmt(u)}</td><td>${fmt(r-u)}</td><td style="text-align:left;white-space:normal;color:var(--text2)">${esc(h)}</td></tr>`).join("")}</tbody></table>`;
+}
+const COLS=[["name","",0],["calls","Calls",0],["connp","Connect %",0],["int","Interested",0],["sched","Scheduled",0],["walk","Walk-ins",0],["wpc","Walk-ins / 100 calls",0],["sel","Selected",0],["spw","Selected ÷ walk-ins",0],["prYes","PR done",0],["prNo","PR pending",0],["prr","PR ÷ selected",0]];
+function renderTable(rows,key){
+  const g=[...groupBy(rows,key)].map(([name,rs])=>({name,...agg(rs)}));
+  const s=S.sort[S.tab];
+  g.sort((x,y)=>{if(s.k==="name")return (s.d===-1?-1:1)*x.name.localeCompare(y.name);const dv=metricVal(x,s.k)-metricVal(y,s.k);return s.d===-1?-dv:dv});
+  const max=Math.max(...g.map(x=>x.calls),1);
+  const tot=agg(rows);
+  $("tblTitle").textContent=S.tab==="bda"?"BDA leaderboard":"Source ranking";
+  $("tblHint").textContent="Click a column to sort. Click a row to open its profile below."+(S.tab==="src"?" Walk-ins per 100 "+UN()+" is the source quality score.":"");
+  const head=COLS.map(([k,l])=>{const label=k==="name"?(S.tab==="bda"?"BDA":"Source"):k==="calls"?CL():k==="wpc"?"Walk-ins / 100 "+UN():l;const arrow=s.k===k?(s.d===-1?" ↓":" ↑"):"";return `<th scope="col" aria-sort="${s.k===k?(s.d===-1?"descending":"ascending"):"none"}"><button type="button" data-k="${k}">${esc(label)}${arrow}</button></th>`}).join("");
+  const body=g.map(x=>`<tr tabindex="0" data-name="${esc(x.name)}" aria-selected="${x.name===S.sel}">
+    <td>${esc(x.name)}${x.calls<LOW_N?'<span class="low" data-tip="Fewer than 30 calls, so rates are noisy">low n</span>':""}</td>
+    <td><div class="cellbar"><i style="width:${Math.max(1,Math.round(x.calls/max*90))}px"></i>${fmt(x.calls)}</div></td>
+    <td>${pct(x.conn,x.calls)}</td><td>${fmt(x.int)}</td><td>${fmt(x.sched)}</td><td>${fmt(x.walk)}</td><td>${per100(x.walk,x.calls)}</td><td>${fmt(x.sel)}</td><td>${pct(x.sel,x.walk)}</td><td>${fmt(x.prYes)}</td><td>${fmt(x.prNo)}</td><td>${pct(x.prYes,x.sel)}</td></tr>`).join("");
+  $("tbl").innerHTML=`<table><thead><tr>${head}</tr></thead><tbody>${body}</tbody><tfoot><tr><td>All</td><td>${fmt(tot.calls)}</td><td>${pct(tot.conn,tot.calls)}</td><td>${fmt(tot.int)}</td><td>${fmt(tot.sched)}</td><td>${fmt(tot.walk)}</td><td>${per100(tot.walk,tot.calls)}</td><td>${fmt(tot.sel)}</td><td>${pct(tot.sel,tot.walk)}</td><td>${fmt(tot.prYes)}</td><td>${fmt(tot.prNo)}</td><td>${pct(tot.prYes,tot.sel)}</td></tr></tfoot></table>`;
+}
+function renderFunnel(rows){
+  const a=agg(rows);const steps=[[CL(),a.calls],["Connected",a.conn],["Interested",a.int],["Scheduled",a.sched],["Walked in",a.walk],["Selected",a.sel],["PR done",a.prYes]];
+  const top=Math.max(a.calls,1);
+  $("funnel").innerHTML=steps.map(([l,v],i)=>{const w=Math.max(v/top*100,0.6);const prev=i?steps[i-1][1]:null;const share=i?pct(v,prev):"";const inside=w>22;
+    return `<div class="frow"><div class="nm">${l}</div><div class="ftrack" data-tip="${esc(l+": "+fmt(v)+"\n"+pct(v,a.calls)+" of "+UN()+(i?"\n"+share+" of "+steps[i-1][0].toLowerCase():""))}"><div class="ffill" style="width:${w}%"></div><div class="fval ${inside?"in":"out"}" style="${inside?"":"left:"+w+"%"}">${fmt(v)}${i?` <span style="font-weight:450;opacity:.85;margin-left:6px">${share}</span>`:""}</div></div></div>`}).join("");
+}
+const CS_COLORS={"Connected":"var(--s1)","DNP":"var(--s2)","Switch off":"var(--s3)","Invalid Number":"var(--s4)","Call Back Later":"var(--s5)","Not logged":"var(--s6)"};
+function renderCallStat(rows){
+  const c=countBy(rows,"cs");const tot=rows.length;
+  $("callstat").innerHTML=`<div class="stack" role="img" aria-label="Call outcome split">${c.map(([k,v])=>`<div style="flex:${v};background:${CS_COLORS[k]||"var(--s6)"}" data-tip="${esc(k+": "+fmt(v)+" ("+pct(v,tot)+")")}"></div>`).join("")}</div>
+  <div class="legend">${c.map(([k,v])=>`<span><i style="background:${CS_COLORS[k]||"var(--s6)"}"></i>${esc(k)} <b>${fmt(v)}</b> (${pct(v,tot)})</span>`).join("")}</div>`;
+}
+const METRICS=[["calls","Calls"],["conn","Connected"],["int","Interested"],["walk","Walk-ins"],["sel","Selected"],["prYes","PR done"]];
+function renderTrend(rows){
+  const span=(new Date(S.to)-new Date(S.from))/864e5+1;const gran=S.gran==="auto"?(span>70?"week":"day"):S.gran;
+  $("metricSeg").innerHTML=METRICS.map(([k,l])=>`<button type="button" data-m="${k}" aria-pressed="${S.metric===k}">${k==="calls"?CL():l}</button>`).join("");
+  $("gran").innerHTML=[["day","Daily"],["week","Weekly"]].map(([k,l])=>`<button type="button" data-g="${k}" aria-pressed="${gran===k}">${l}</button>`).join("");
+  const mk=S.metric;const bucket=ms=>{if(gran==="day")return ms;const dow=(new Date(ms).getUTCDay()+6)%7;return ms-dow*864e5};
+  const uq=S.mode==="u";const kf=(mk==="calls"||mk==="conn"||mk==="int")?"lk":"pk";const m=new Map();for(const r of rows){const b=bucket(r.ms);if(!m.has(b))m.set(b,uq?new Set():0);if(mk==="calls"||r[mk]){if(uq)m.get(b).add(r[kf]);else m.set(b,m.get(b)+1)}}
+  if(!m.size){$("trend").innerHTML='<div class="empty">No data</div>';return}
+  const keys=[...m.keys()].sort((a,b)=>a-b);const step=gran==="day"?864e5:7*864e5;const series=[];for(let t=keys[0];t<=keys[keys.length-1];t+=step){const v=m.get(t);series.push([t,uq?(v?v.size:0):(v||0)])}
+  const lab=mk==="calls"&&uq?"Unique leads":METRICS.find(x=>x[0]===mk)[1];
+  $("trendHint").textContent=lab+" per "+(gran==="day"?"day":"week (Monday start)")+" for the current selection."+(S.mode==="u"?" Unique counts are distinct within each "+(gran==="day"?"day":"week")+".":"");
+  const W=760,H=210,L=40,R=8,T=10,B=24,pw=W-L-R,ph=H-T-B;const max=Math.max(...series.map(x=>x[1]),1);
+  const nice=(v=>{const p=Math.pow(10,Math.floor(Math.log10(v)));const f=v/p;return(f<=1?1:f<=2?2:f<=5?5:10)*p})(max);
+  const bw=pw/series.length;const gap=Math.min(2,bw*.25);
+  let g="";for(let i=0;i<=4;i++){const y=T+ph-ph*i/4;g+=`<line class="gl" x1="${L}" x2="${W-R}" y1="${y}" y2="${y}"/><text x="${L-6}" y="${y+3.5}" text-anchor="end">${fmt(nice*i/4)}</text>`}
+  let bars="",xt="",lastMonth="";
+  series.forEach(([t,v],i)=>{const x=L+i*bw;const h=v/nice*ph;const dt=new Date(t);const lbl=dt.toISOString().slice(0,10);
+    bars+=`<rect x="${x+gap/2}" y="${T+ph-h}" width="${Math.max(bw-gap,1)}" height="${Math.max(h,0)}" rx="${bw>6?2:0}" fill="var(--s1)"/><rect x="${x}" y="${T}" width="${bw}" height="${ph}" fill="transparent" data-tip="${esc((gran==="week"?"Week of ":"")+lbl+"\n"+lab+": "+fmt(v))}"/>`;
+    const mo=dt.toLocaleString("en-US",{month:"short",timeZone:"UTC"})+(dt.getUTCMonth()===0?" "+dt.getUTCFullYear():"");const mkey=dt.getUTCFullYear()+"-"+dt.getUTCMonth();
+    if(mkey!==lastMonth&&x<W-R-30){xt+=`<text x="${x}" y="${H-6}">${gran==="day"&&span<=40?dt.getUTCDate()+" "+mo:mo}</text>`;lastMonth=mkey}
+    else if(gran==="day"&&span<=40&&i%Math.ceil(series.length/10)===0){xt+=`<text x="${x}" y="${H-6}">${dt.getUTCDate()}</text>`}});
+  $("trend").innerHTML=`<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${esc(lab)} over time">${g}<line class="ax" x1="${L}" x2="${W-R}" y1="${T+ph}" y2="${T+ph}"/>${bars}${xt}</svg>`;
+}
+function renderMix(rows){
+  const other=S.tab==="bda"?"src":"bda";const g=[...groupBy(rows,other)].map(([n,rs])=>({name:n,...agg(rs)})).sort((a,b)=>b.calls-a.calls);
+  $("mixTitle").textContent=S.tab==="bda"?"Source mix":"BDA mix";
+  $("mixHint").textContent=S.tab==="bda"?"Where this BDA's calls come from and what they yield.":"Which BDAs work this source and how they convert.";
+  const max=Math.max(...g.map(x=>x.calls),1);
+  $("mix").innerHTML=`<table><thead><tr><th scope="col">${S.tab==="bda"?"Source":"BDA"}</th><th scope="col">${CL()}</th><th scope="col">Connect %</th><th scope="col">Walk-ins</th><th scope="col">Per 100 ${UN()}</th><th scope="col">Selected</th><th scope="col">PR done</th></tr></thead><tbody>${g.map(x=>`<tr><td>${esc(x.name)}${x.calls<LOW_N?'<span class="low" data-tip="Fewer than 30 calls, so rates are noisy">low n</span>':""}</td><td><div class="cellbar"><i style="width:${Math.max(1,Math.round(x.calls/max*48))}px"></i>${fmt(x.calls)}</div></td><td>${pct(x.conn,x.calls)}</td><td>${fmt(x.walk)}</td><td>${per100(x.walk,x.calls)}</td><td>${fmt(x.sel)}</td><td>${fmt(x.prYes)}</td></tr>`).join("")}</tbody></table>`;
+}
+function rbars(list,total,n=8){if(!list.length)return '<div class="empty" style="padding:8px 0">Nothing logged</div>';const mx=list[0][1];return list.slice(0,n).map(([k,v])=>`<div class="rbar" data-tip="${esc(k+": "+fmt(v)+" ("+pct(v,total)+")")}"><div>${esc(k)}</div><div class="t"><i style="width:${v/mx*100}%"></i></div><div class="c">${fmt(v)}</div></div>`).join("")}
+function renderReasons(rows){
+  const irr=countBy(rows,"irr");$("irr").innerHTML=rbars(irr,irr.reduce((a,x)=>a+x[1],0));
+  const ws=countBy(rows,"ws"),rej=countBy(rows,"rej");
+  $("walkout").innerHTML=ws.length?rbars(ws,ws.reduce((a,x)=>a+x[1],0),6)+(rej.length?'<div class="hint" style="margin:10px 0 4px">Reject / hold reasons</div>'+rbars(rej,rej.reduce((a,x)=>a+x[1],0),6):""):'<div class="empty" style="padding:8px 0">No walk-in outcomes logged</div>';
+}
+function renderScatter(rows){
+  const g=[...groupBy(rows,"src")].map(([n,rs])=>({name:n,...agg(rs)})).filter(x=>x.calls>=LOW_N);
+  if(g.length<2){$("scatter").innerHTML='<div class="empty">Not enough sources with 30+ calls in this selection.</div>';return}
+  const W=760,H=300,L=46,R=16,T=12,B=38,pw=W-L-R,ph=H-T-B;
+  const xs=g.map(x=>x.conn/x.calls*100),ys=g.map(x=>x.walk/x.calls*100);
+  const nice=v=>{if(v<=0)return 1;const p=Math.pow(10,Math.floor(Math.log10(v)));const f=v/p;return(f<=1?1:f<=2?2:f<=5?5:10)*p};
+  const xm=Math.max(20,Math.ceil(Math.max(...xs)*1.1/20)*20),ym=nice(Math.max(...ys)*1.1);
+  const X=v=>L+v/xm*pw,Y=v=>T+ph-v/ym*ph;
+  let grid="";for(let i=0;i<=5;i++){const y=T+ph-ph*i/5;grid+=`<line class="gl" x1="${L}" x2="${W-R}" y1="${y}" y2="${y}"/><text x="${L-6}" y="${y+3.5}" text-anchor="end">${(ym*i/5).toFixed(ym<5?1:0)}</text>`}
+  for(let v=0;v<=xm;v+=20){grid+=`<text x="${X(v)}" y="${H-20}" text-anchor="middle">${v}%</text>`}
+  const pts=g.map(x=>({...x,cx:X(x.conn/x.calls*100),cy:Y(x.walk/x.calls*100)}));
+  const pri=[...pts].sort((a,b)=>b.walk/b.calls-a.walk/a.calls).slice(0,5).concat([...pts].sort((a,b)=>b.calls-a.calls).slice(0,3),pts.filter(x=>x.name===S.sel));
+  const label=new Set(),placed=[];
+  for(const p of pri){if(label.has(p.name))continue;const w=p.name.length*6.2+14;const box=[p.cx+9,p.cy-8,p.cx+9+w,p.cy+8];if(box[2]>W-R)continue;if(placed.some(b=>box[0]<b[2]&&box[2]>b[0]&&box[1]<b[3]&&box[3]>b[1]))continue;if(pts.some(q=>q!==p&&q.cx+7>box[0]&&q.cx-7<box[2]&&q.cy+7>box[1]&&q.cy-7<box[3]))continue;placed.push(box);label.add(p.name)}
+  const dots=pts.map(x=>{const on=x.name===S.sel;
+    return `<g data-sel="${esc(x.name)}" style="cursor:pointer"><circle cx="${x.cx}" cy="${x.cy}" r="${on?9:7}" fill="var(--s1)" stroke="var(--surface)" stroke-width="2" data-tip="${esc(x.name+"\nCalls: "+fmt(x.calls)+"\nConnect: "+pct(x.conn,x.calls)+"\nWalk-ins per 100 "+UN()+": "+per100(x.walk,x.calls))}"/>${label.has(x.name)?`<text x="${x.cx+11}" y="${x.cy+4}" style="fill:var(--text)">${esc(x.name)}</text>`:""}</g>`}).join("");
+  $("scatter").innerHTML=`<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Connect rate versus walk-ins per 100 calls by source">${grid}<line class="ax" x1="${L}" x2="${W-R}" y1="${T+ph}" y2="${T+ph}"/><line class="ax" x1="${L}" x2="${L}" y1="${T}" y2="${T+ph}"/><text x="${L+pw/2}" y="${H-3}" text-anchor="middle">Connect rate</text><text transform="translate(12 ${T+ph/2}) rotate(-90)" text-anchor="middle">Walk-ins per 100 ${UN()}</text>${dots}</svg>`;
+}
+
+const LB_BY=[["walk","Walk-ins"],["prYes","PR done"],["prw","PR ÷ walk-ins"]];
+function renderLb(rows){
+  const key=S.lbEnt,by=S.lbBy,MINW=10;
+  $("lbEnt").innerHTML=[["bda","BDAs"],["src","Sources"]].map(([k,l])=>`<button type="button" data-ent="${k}" aria-pressed="${S.lbEnt===k}">${l}</button>`).join("");
+  $("lbBy").innerHTML=LB_BY.map(([k,l])=>`<button type="button" data-by="${k}" aria-pressed="${S.lbBy===k}">${l}</button>`).join("");
+  const g=[...groupBy(rows,key)].map(([name,rs])=>({name,...agg(rs)}));
+  const score=x=>by==="prw"?x.walk>=MINW?x.prYes/x.walk:-1:x[by];
+  const active=g.filter(x=>x.walk>0||x.prYes>0);
+  const list=active.filter(x=>score(x)>=0).sort((a,b)=>score(b)-score(a)||b.walk-a.walk||b.prYes-a.prYes);
+  const idle=g.filter(x=>!list.includes(x));
+  let last=null,rk=0;list.forEach((x,i)=>{const sc=score(x);if(sc!==last){rk=i+1;last=sc}x.rank=rk});
+  const lab=LB_BY.find(x=>x[0]===by)[1];const val=x=>by==="prw"?pct(x.prYes,x.walk):fmt(x[by]);
+  $("lbHint").textContent="Ranked by "+lab.toLowerCase()+" for "+S.from+" to "+S.to+(by==="prw"?". Needs at least "+MINW+" walk-ins to be ranked.":".");
+  if(!list.length){$("podium").innerHTML="";$("lbTbl").innerHTML='<div class="empty">No walk-ins or PR in this date range.</div>';$("lbNote").textContent="";return}
+  $("podium").innerHTML=list.slice(0,3).map(x=>`<div class="pc"><div class="r">Rank ${x.rank}</div><div class="n">${esc(x.name)}</div><div class="v">${esc(val(x))}</div><div class="s">${fmt(x.walk)} walk-ins · ${fmt(x.prYes)} PR done</div></div>`).join("");
+  const mx=Math.max(...list.map(x=>Math.max(x.walk,x.prYes)),1);
+  const th=(k,l)=>`<th scope="col" class="${by===k?"on":""}">${l}</th>`;
+  $("lbTbl").innerHTML=`<table><thead><tr><th scope="col" style="text-align:center">#</th><th scope="col" style="text-align:left">${key==="bda"?"BDA":"Source"}</th><th scope="col" style="text-align:left">Walk-ins vs PR done</th>${th("walk","Walk-ins")}<th scope="col">Selected</th>${th("prYes","PR done")}<th scope="col">PR pending</th>${th("prw","PR ÷ walk-ins")}</tr></thead><tbody>${list.map(x=>`<tr><td class="rk">${x.rank}</td><td style="text-align:left">${esc(x.name)}${x.walk<MINW?'<span class="low" data-tip="Fewer than 10 walk-ins, so rates are noisy">low n</span>':""}</td><td style="text-align:left"><div class="dbar" data-tip="${esc(x.name+"\nWalk-ins: "+fmt(x.walk)+"\nPR done: "+fmt(x.prYes))}"><i style="width:${Math.max(1,x.walk/mx*100)}%;background:var(--s1)"></i><i style="width:${Math.max(1,x.prYes/mx*100)}%;background:var(--s2)"></i></div></td><td class="${by==="walk"?"on":""}">${fmt(x.walk)}</td><td>${fmt(x.sel)}</td><td class="${by==="prYes"?"on":""}">${fmt(x.prYes)}</td><td>${fmt(x.prNo)}</td><td class="${by==="prw"?"on":""}">${pct(x.prYes,x.walk)}</td></tr>`).join("")}</tbody></table>`;
+  $("lbNote").textContent=idle.length?"Not ranked: "+idle.map(x=>x.name+(x.walk?" ("+x.walk+" walk-ins)":"")).join(", ")+".":"";
+}
+/* ---------- events ---------- */
+const tip=$("tip");
+document.addEventListener("mousemove",e=>{const t=e.target.closest&&e.target.closest("[data-tip]");if(!t){tip.style.display="none";return}tip.textContent=t.getAttribute("data-tip");tip.style.display="block";const w=tip.offsetWidth,h=tip.offsetHeight;let x=e.clientX+14,y=e.clientY+14;if(x+w>innerWidth-8)x=e.clientX-w-14;if(y+h>innerHeight-8)y=e.clientY-h-14;tip.style.left=x+"px";tip.style.top=y+"px"});
+document.addEventListener("mouseleave",()=>tip.style.display="none");
+$("tbl").addEventListener("click",e=>{const b=e.target.closest("th button");if(b){const k=b.dataset.k;const s=S.sort[S.tab];if(s.k===k)s.d*=-1;else{s.k=k;s.d=k==="name"?1:-1}renderAll();return}const tr=e.target.closest("tr[data-name]");if(tr){S.sel=S.sel===tr.dataset.name?"":tr.dataset.name;renderAll()}});
+$("tbl").addEventListener("keydown",e=>{if((e.key==="Enter"||e.key===" ")&&e.target.matches("tr[data-name]")){e.preventDefault();e.target.click()}});
+$("scatter").addEventListener("click",e=>{const g=e.target.closest("[data-sel]");if(g){S.sel=S.sel===g.dataset.sel?"":g.dataset.sel;renderAll()}});
+$("lbWrap").addEventListener("click",e=>{const a=e.target.closest("[data-ent]"),b=e.target.closest("[data-by]");if(a){S.lbEnt=a.dataset.ent;renderAll()}else if(b){S.lbBy=b.dataset.by;renderAll()}});
+$("modeSeg").addEventListener("click",e=>{const b=e.target.closest("[data-mode]");if(!b)return;S.mode=b.dataset.mode;document.querySelectorAll("#modeSeg button").forEach(x=>x.setAttribute("aria-pressed",String(x.dataset.mode===S.mode)));renderAll()});
+$("clearSel").onclick=()=>{S.sel="";renderAll()};
+$("metricSeg").addEventListener("click",e=>{const b=e.target.closest("[data-m]");if(b){S.metric=b.dataset.m;renderAll()}});
+$("gran").addEventListener("click",e=>{const b=e.target.closest("[data-g]");if(b){S.gran=b.dataset.g;renderAll()}});
+$("presets").addEventListener("click",e=>{const b=e.target.closest(".pill");if(b)applyPreset(b.dataset.p)});
+$("from").onchange=()=>{S.from=$("from").value||S.min;S.preset="";syncPresets();renderAll()};
+$("to").onchange=()=>{S.to=$("to").value||S.max;S.preset="";syncPresets();renderAll()};
+$("xf").onchange=()=>{S.xf=$("xf").value;renderAll()};
+const TABS={bda:"tabBda",src:"tabSrc",lb:"tabLb"},HASH={bda:"bda",src:"source",lb:"leaderboard"};
+function setTab(t){S.tab=t;S.sel="";S.xf="";for(const k in TABS)$(TABS[k]).setAttribute("aria-selected",String(k===t));fillCross();renderAll();try{history.replaceState(null,"","#"+HASH[t])}catch(e){}}
+$("tabBda").onclick=()=>setTab("bda");$("tabSrc").onclick=()=>setTab("src");$("tabLb").onclick=()=>setTab("lb");
+$("refresh").onclick=()=>loadLive(true);
+$("file").onchange=e=>{const f=e.target.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{try{setData(buildRows(parseCSV(String(rd.result))),"Uploaded file: "+f.name)}catch(err){showBanner("<b>Couldn't read that file.</b> Upload the sheet exported as CSV with its original column headers.")}};rd.readAsText(f);e.target.value=""};
+$("theme").onclick=()=>{const r=document.documentElement;const dark=(r.dataset.theme||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"))==="dark";r.dataset.theme=dark?"light":"dark"};
+/* logo (kept only in this browser) */
+const LOGO_KEY="dash-logo";
+function showLogo(src){const img=$("logoImg"),slot=$("logoSlot");if(src){img.src=src;img.hidden=false;$("logoHint").hidden=true;slot.classList.add("has")}else{img.removeAttribute("src");img.hidden=true;$("logoHint").hidden=false;slot.classList.remove("has")}}
+try{const v=localStorage.getItem(LOGO_KEY);if(v&&v.startsWith("data:image/"))showLogo(v)}catch(e){}
+$("logoFile").onchange=e=>{const f=e.target.files[0];e.target.value="";if(!f)return;if(f.size>600*1024){showBanner("<b>That logo file is too large.</b> Please use an image under 600 KB.");return}const rd=new FileReader();rd.onload=()=>{const v=String(rd.result);showLogo(v);try{localStorage.setItem(LOGO_KEY,v)}catch(err){}};rd.readAsDataURL(f)};
+$("logoRm").onclick=e=>{e.preventDefault();e.stopPropagation();showLogo("");try{localStorage.removeItem(LOGO_KEY)}catch(err){}};
+/* start */
+{const t=Object.keys(HASH).find(k=>"#"+HASH[k]===location.hash);if(t&&t!=="bda"){S.tab=t;for(const k in TABS)$(TABS[k]).setAttribute("aria-selected",String(k===t))}}
+S.preset="all";
+window.__test={setData,buildRows,parseCSV,S};
+loadLive();
+setInterval(()=>{if(!document.hidden&&S.origin.includes("live"))loadLive()},15*60*1000);
+</script>
+</body>
+</html>
